@@ -13,6 +13,10 @@ Funciona **sem internet**, instala no celular como um app e manda pedidos pelo *
 
 ---
 
+## Por que fiz este projeto
+
+Pequenos lojistas costumam anotar pedidos no papel ou no próprio WhatsApp e perdem o controle de estoque e de quanto venderam na semana. Os sistemas prontos cobram mensalidade e dependem de internet estável. Eu quis mostrar que dá para entregar um app útil de verdade **sem backend**: os dados ficam no aparelho (local-first), o app funciona offline e o canal de venda é o WhatsApp, que o lojista já usa.
+
 ## O que ele faz
 
 - **Produtos**: nome, categoria, preço, foto (reduzida automaticamente) e controle de estoque opcional.
@@ -36,6 +40,23 @@ Funciona **sem internet**, instala no celular como um app e manda pedidos pelo *
 | **Service worker escrito à mão** | Cache-first para os arquivos com hash do build e network-first para a página, com fallback offline. Simples de entender e sem dependências. |
 | **Regras de negócio puras** (`src/domain`) | Carrinho, totais, troco, fluxo de status, estoque e mensagem do WhatsApp são funções sem React, fáceis de testar. |
 | **HashRouter** | Rotas funcionam no GitHub Pages sem configuração de servidor. |
+
+## Alternativas que descartei
+
+| Alternativa | Por que não usei |
+|---|---|
+| Backend com Firebase ou Supabase | Exige internet para funcionar, cadastro e, com o crescimento, custo. Para uma loja só, os dados no próprio aparelho bastam. |
+| `localStorage` | Limite de ~5 MB (as fotos estouram), só guarda texto e não tem transações nem índices. O IndexedDB com Dexie resolve os três. |
+| Workbox para o service worker | Funciona, mas esconde as regras de cache. Escrevi à mão para controlar exatamente o que é cache-first e o que é network-first. |
+| Encurtador ou servidor para a vitrine | Precisaria de backend. O catálogo vai compactado dentro do próprio link. |
+| `BrowserRouter` | No GitHub Pages, recarregar uma rota interna dá 404, porque não há servidor para redirecionar. O `HashRouter` evita isso. |
+
+## Problemas que enfrentei e como resolvi
+
+- **Os dados de exemplo apareciam pela metade.** A carga da loja de exemplo grava produtos, pedidos e configurações em sequência, e as telas, que reagem sozinhas a mudanças no banco, mostravam estados intermediários. Coloquei a carga inteira numa **única transação**: a tela recebe tudo de uma vez e, se algo falhar, nada fica pela metade.
+- **Garantir que o estoque nunca fique negativo.** Validar o estoque, baixar as quantidades e gerar o número do pedido acontecem na mesma transação do IndexedDB. Se um item não tiver estoque suficiente, nada é gravado. O cancelamento devolve as quantidades da mesma forma.
+- **O link da vitrine ficava grande demais.** O catálogo em JSON vira um link enorme. Compactei com `CompressionStream` (deflate) e codifiquei em base64url, e deixei as fotos de fora, para o link continuar compartilhável.
+- **Testar o modo offline de verdade.** O navegador embutido que eu usava para desenvolver não registra service worker em sites remotos. Validei com o Playwright num Chromium real: o teste de ponta a ponta derruba a rede (`setOffline`), recarrega o app e cadastra um produto sem internet. Também conferi o site publicado do mesmo jeito.
 
 ## Testes
 
@@ -82,6 +103,12 @@ e2e/               testes Playwright
 - Os dados ficam no aparelho: para usar em dois celulares, é preciso exportar e importar o backup.
 - O link da vitrine é uma “foto” do catálogo: depois de mudar preços ou produtos, gere o link de novo.
 - As fotos dos produtos não vão para a vitrine, para o link continuar curto.
+
+## Próximos passos
+
+- Sincronizar entre dois aparelhos sem servidor central (por exemplo, exportando as mudanças em vez do backup inteiro).
+- Relatório mensal em PDF gerado no próprio navegador.
+- Vitrine com fotos, hospedando as imagens em um lugar gratuito e mantendo só os links no catálogo.
 
 ---
 
